@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Satellite Sārathiḥ | 3D Space Situational Awareness & Orbital Radar</title>
+  <meta name="description" content="Next-generation 3D Space Situational Awareness (SSA) and orbital radar console for real-time satellite tracking, debris conjunction screening, and collision avoidance planning." />
+  
+  <!-- CSS Styles -->
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div class="app">
+    <!-- Topbar Navigation -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="logo-badge" aria-hidden="true">✦</div>
+        <div class="brand-text">
+          <h1>SATELLITE SĀRATHIḤ</h1>
+          <p>Space Situational Awareness · 3D Mission Console</p>
+        </div>
+      </div>
+
+      <!-- Live Mission Clock -->
+      <div class="clock-readout" title="Live Universal Coordinated Time">
+        <span class="clock-label">Mission Clock (UTC)</span>
+        <span class="clock-time" id="utcClock">--:--:-- UTC</span>
+      </div>
+
+      <div class="top-actions">
+        <div class="status-pill">
+          <span class="pulse-dot"></span>
+          <span id="systemStatus">DETECTION RADAR ONLINE</span>
+        </div>
+        <button class="btn" id="soundBtn" aria-label="Toggle audio cues">🔊 Sound: ON</button>
+        <button class="btn" id="pauseBtn" aria-label="Pause or resume orbital detection scan">Ⅱ Pause detection scan</button>
+        <button class="btn primary" id="refreshBtn" aria-label="Refresh orbital ephemeris and radar scan">↻ Refresh detection data</button>
+      </div>
+    </header>
+
+    <!-- Operational Banner -->
+    <div class="notice-banner">
+      <span class="notice-badge">DETECTOR ACTIVE · TARGET: ISS</span>
+      <div>
+        <strong>AUTONOMOUS DEBRIS DETECTION &amp; CONJUNCTION DEFENSE:</strong> Continuous orbital radar scan actively detects and computes real-time miss distances, time-to-closest-approach (TCA), relative velocities, and provides evaluated avoidance solutions to protect <strong>ISS (ZARYA)</strong> against <strong>12 tracked debris objects</strong>.
+      </div>
+    </div>
+
+    <!-- Executive Metrics Grid -->
+    <section class="metrics" aria-label="Key mission metrics">
+      <article class="metric" style="--accent:var(--cyan);--glow:var(--cyan)">
+        <div class="metric-top">
+          <span class="eyebrow">Detected Debris Objects</span>
+          <span class="metric-icon">◉</span>
+        </div>
+        <div class="metric-value" id="trackedCount">12</div>
+        <div class="metric-foot"><strong>● 12 DETECTED</strong> objects in target orbital corridor</div>
+      </article>
+
+      <article class="metric" style="--accent:var(--red);--glow:var(--red)">
+        <div class="metric-top">
+          <span class="eyebrow">High-Risk Conjunctions</span>
+          <span class="metric-icon">⚠</span>
+        </div>
+        <div class="metric-value" id="highCount" style="color:var(--red)">5</div>
+        <div class="metric-foot">Collision threshold &lt; 5.0 km miss distance</div>
+      </article>
+
+      <article class="metric" style="--accent:var(--amber);--glow:var(--amber)">
+        <div class="metric-top">
+          <span class="eyebrow">Next Closest Approach (TCA)</span>
+          <span class="metric-icon">◷</span>
+        </div>
+        <div class="metric-value" id="nextApproach" style="color:var(--amber)">28m 00s</div>
+        <div class="metric-foot" id="nextApproachFoot">Object: <strong>DEB-001 (2.45 km)</strong></div>
+      </article>
+
+      <article class="metric" style="--accent:var(--green);--glow:var(--green)">
+        <div class="metric-top">
+          <span class="eyebrow">Target Spacecraft Status</span>
+          <span class="metric-icon">⌁</span>
+        </div>
+        <div class="metric-value" id="spacecraftStatus" style="font-size:20px;color:var(--green)">NOMINAL · MONITORED</div>
+        <div class="metric-foot">Protected Asset: <strong>ISS (ZARYA) · 418 km</strong></div>
+      </article>
+    </section>
+
+    <!-- Main Section: 3D Globe + Object Inspector -->
+    <div class="layout-main">
+      <!-- 3D Orbital Radar Viewport -->
+      <section class="panel orbit-panel">
+        <div class="section-title" style="display:block;">
+          <div>
+            <div class="eyebrow">Situational 3D View</div>
+            <h2>Orbital Proximity Radar (ISS &amp; Debris Digital Twin)</h2>
+          </div><br>
+          <div class="orbit-controls-bar">
+            <select class="mini-select" id="cameraModeSelect" aria-label="Camera perspective mode">
+              <option value="earth">Camera: Earth Overview</option>
+              <option value="track_target">Camera: Track ISS (Target)</option>
+              <option value="track_selected">Camera: Track Clicked Debris</option>
+              <option value="polar">Camera: Polar North View</option>
+              <option value="free">Camera: Free Orbit</option>
+            </select>
+            <select class="mini-select" id="speedSelect" aria-label="Simulation speed multiplier">
+              <option value="1">Motion: 1x (Realtime Orbit)</option>
+              <option value="0.5">Motion: 0.5x Slow</option>
+              <option value="3">Motion: 3x Fast</option>
+              <option value="10">Motion: 10x Warp</option>
+            </select>
+            <button class="btn" id="centerBtn" title="Center camera on Earth">◎ Recenter</button>
+            <button class="btn" id="fullscreenBtn" title="Toggle Fullscreen 3D Viewport"> ⛶ Fullscreen</button>
+          </div>
+        </div>
+
+        <!-- 3D Canvas Wrap -->
+        <div class="orbit-wrap" id="orbitWrap">
+          <!-- Floating Top HUD -->
+          <div class="orbit-hud-top">
+            <div class="hud-pill">
+              <span class="pulse-dot"></span>
+              <span>LIVE ORBIT PROPAGATION · TARGET: ISS</span>
+            </div>
+            <div class="hud-pill" style="border-color:rgba(255,224,96,0.35);color:var(--gold)">
+              <span>CLICK ANY DEBRIS TO VIEW ORBIT &amp; DATA</span>
+            </div>
+          </div>
+
+          <!-- WebGL Three.js Mount Canvas -->
+          <div id="orbitalGlobeCanvas"></div>
+
+          <!-- Floating Bottom HUD Layer Toggles -->
+          <div class="orbit-hud-bottom">
+            <div class="layer-toggles">
+              <label class="layer-chip">
+                <input type="checkbox" id="toggleOrbits" checked /> ISS &amp; Debris Orbits
+              </label>
+              <label class="layer-chip">
+                <input type="checkbox" id="toggleDebris" checked /> 12 Debris Objects
+              </label>
+              <label class="layer-chip">
+                <input type="checkbox" id="toggleConjunction" checked /> Hazard Cone
+              </label>
+            </div>
+            <div class="hud-pill" style="font-size:9.5px;opacity:0.85">
+              <span>DRAG: ROTATE · SCROLL: ZOOM · CLICK: SELECT OBJECT</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Radar Legend -->
+        <div class="orbit-legend">
+          <span class="legend-item"><i class="legend-dot" style="background:var(--cyan)"></i> Target Spacecraft: ISS (Zarya)</span>
+          <span class="legend-item"><i class="legend-dot" style="background:var(--red)"></i> High Risk Debris (&lt; 5.0 km)</span>
+          <span class="legend-item"><i class="legend-dot" style="background:var(--amber)"></i> Medium Risk Debris</span>
+          <span class="legend-item"><i class="legend-dot" style="background:var(--green)"></i> Low Risk Debris</span>
+        </div>
+      </section>
+
+      <!-- Sidebar: Object Inspection & Response Planning -->
+      <div class="side-stack">
+        <!-- Object Telemetry Panel -->
+        <section class="panel">
+          <div class="section-title">
+            <div>
+              <div class="eyebrow">Object Telemetry &amp; Ephemeris</div>
+              <h2>Selected Object Inspection</h2>
+            </div>
+            <span id="selectedIndex" class="sub-text">01 / 12</span>
+          </div>
+
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
+            <div>
+              <div class="eyebrow">Object Identifier</div>
+              <div id="detailId" style="font-family:var(--font-mono);font-size:22px;font-weight:800;color:var(--cyan);margin-top:3px">DEB-001</div>
+              <div id="detailName" class="sub-text" style="margin-top:2px">Kosmos-2251 Collision Fragment #1042</div>
+            </div>
+            <span id="detailRisk" class="risk-label risk-high">● HIGH RISK</span>
+          </div>
+
+          <!-- Telemetry Grid -->
+          <div class="telemetry-grid">
+            <div class="detail-box">
+              <label>Miss Distance to ISS</label>
+              <strong id="detailDistance">2.45 km</strong>
+            </div>
+            <div class="detail-box">
+              <label>Time to Approach (TCA)</label>
+              <strong id="detailTime">12m 34s</strong>
+            </div>
+            <div class="detail-box">
+              <label>Relative Velocity</label>
+              <strong id="detailVelocity">8.2 km/s</strong>
+            </div>
+            <div class="detail-box">
+              <label>Current Altitude</label>
+              <strong id="detailAltitude">418 km</strong>
+            </div>
+            <div class="detail-box">
+              <label>Inclination</label>
+              <strong id="detailInclination">74.0°</strong>
+            </div>
+            <div class="detail-box">
+              <label>Collision Prob (Pc)</label>
+              <strong id="detailProb">2.4 × 10⁻⁴</strong>
+            </div>
+          </div>
+
+          <!-- Risk Score Gauge -->
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px">
+            <span class="eyebrow">Conjunction Risk Score</span>
+            <strong id="detailScore" style="color:var(--red);font-family:var(--font-mono)">78 / 100</strong>
+          </div>
+          <div class="risk-track">
+            <span id="riskBar" style="width:78%"></span>
+          </div>
+          <p class="chart-note" style="margin-top:8px">
+            Showing 3D orbit line for ISS (cyan) and selected debris. Click any debris in 3D or table to inspect.
+          </p>
+        </section>
+
+        <!-- Response Planning & Collision Avoidance Advisor -->
+        <section class="panel recommendation-card">
+          <div class="section-title">
+            <h2 style="color:#ffe060">🛡 Collision Avoidance &amp; Target Protection</h2>
+            <span id="actionBadge" class="risk-label risk-high">ACTION REQD</span>
+          </div>
+          <h3 id="recommendTitle">Computed Avoidance Strategies (Save Target)</h3>
+          <p id="recommendText">
+            Predicted trajectory breaches the 5.0 km safety perimeter. Select a calculated avoidance possibility below to execute thruster burn and secure the target asset.
+          </p>
+
+          <!-- Computed Avoidance Possibilities List -->
+          <div id="avoidanceOptionsContainer" class="avoidance-options-list">
+            <!-- Populated dynamically via ui.js -->
+          </div>
+
+          <div class="recommendation-actions">
+            <button class="btn danger-action" id="avoidanceBurnBtn">⚡ Execute Avoidance Maneuver (Save Target)</button>
+            <button class="btn" id="reviewBtn">✓ Mark as Reviewed</button>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- Lower Section: Conjunction Watchlist & Screening Chart -->
+    <div class="lower-grid">
+      <!-- Screening Watchlist Table -->
+      <section class="panel">
+        <div class="section-title">
+          <div>
+            <div class="eyebrow">Conjunction Screening</div>
+            <h2>Close-Approach Watchlist (12 Tracked Objects)</h2>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px">
+            <span id="resultCount">12 objects</span>
+            <button class="btn" id="tableRefreshBtn" style="padding:4px 8px;font-size:10px">↻ Reset / Refresh</button>
+          </div>
+        </div>
+
+        <div class="table-tools">
+          <input class="search" id="searchInput" type="search" placeholder="⌕ Search debris by ID, name or origin..." aria-label="Search debris" />
+          <select class="mini-select" id="riskFilter" aria-label="Filter by Risk Level">
+            <option value="ALL">All Risk Levels</option>
+            <option value="HIGH">High Risk Only (&lt; 5km)</option>
+            <option value="MEDIUM">Medium Risk</option>
+            <option value="LOW">Low Risk</option>
+          </select>
+          <select class="mini-select" id="sortSelect" aria-label="Sort objects">
+            <option value="risk">Sort: Risk Priority</option>
+            <option value="distance">Sort: Miss Distance (Ascending)</option>
+            <option value="time">Sort: Time to Approach (TCA)</option>
+            <option value="score">Sort: Risk Score</option>
+          </select>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Object ID</th>
+                <th>Name / Origin</th>
+                <th>Miss Distance</th>
+                <th>Time to TCA</th>
+                <th>Rel. Velocity</th>
+                <th>Risk Score</th>
+                <th>Hazard Status</th>
+              </tr>
+            </thead>
+            <tbody id="debrisTable">
+              <!-- Populated dynamically via ui.js with 12 debris -->
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Screening Risk Distribution Chart -->
+      <section class="panel chart-panel">
+        <div class="section-title">
+          <div>
+            <div class="eyebrow">Risk Classification</div>
+            <h2>Screening Summary</h2>
+          </div>
+          <span class="sub-text">12 Cataloged Objects</span>
+        </div>
+        <svg id="riskChart" class="chart" viewBox="0 0 320 190" role="img" aria-label="Bar chart showing breakdown of high, medium and low risk space objects"></svg>
+        <div class="chart-note">
+          Compliant with NASA Space Debris Program Office &amp; ESA Space Debris Conjunction Warning Thresholds for human-tended space stations.
+        </div>
+      </section>
+    </div>
+
+    <!-- Bottom Row: System Pipeline Status Cards -->
+    <div class="bottom-row">
+      <section class="panel mini-panel">
+        <h3>▤ Data Ingestion</h3>
+        <div class="status-row">
+          <span class="sub-text">Target Spacecraft</span>
+          <strong style="color:var(--cyan)">ISS Only (Targeted Asset)</strong>
+        </div>
+        <div class="status-row">
+          <span class="sub-text">Debris Catalog</span>
+          <strong style="color:var(--gold)">12 Tracked LEO Objects</strong>
+        </div>
+        <div class="status-row">
+          <span class="sub-text">SGP4 Propagation</span>
+          <span style="color:var(--green)">● Real-Time Active</span>
+        </div>
+        <div class="status-row">
+          <span class="sub-text">Secondary Risk Engine</span>
+          <span style="color:var(--amber)">● Predictive Ready</span>
+        </div>
+      </section>
+
+      <section class="panel mini-panel">
+        <h3>⌁ SSA Tracking Pipeline</h3>
+        <div class="status-row">
+          <span>1. Radar Detection</span>
+          <span style="color:var(--green)">● Continuous</span>
+        </div>
+        <div class="status-row">
+          <span>2. 3D Model Propagation</span>
+          <span style="color:var(--green)">● Active (Smooth 3D Motion)</span>
+        </div>
+        <div class="status-row">
+          <span>3. Conjunction Screening</span>
+          <span style="color:var(--green)">● 3D Euclidean Vector</span>
+        </div>
+        <div class="status-row">
+          <span>4. Collision Risk Solver</span>
+          <span style="color:var(--green)">● $P_c$ &amp; Secondary Warning</span>
+        </div>
+      </section>
+
+      <section class="panel mini-panel">
+        <h3>◈ Mitigation &amp; Maneuver Planner</h3>
+        <div class="status-row">
+          <span class="sub-text">Avoidance Thrusters</span>
+          <strong style="color:var(--cyan)">Zvezda RCS Ready</strong>
+        </div>
+        <div class="status-row">
+          <span class="sub-text">Secondary Check</span>
+          <span style="color:var(--amber)">Active on CAM Burn</span>
+        </div>
+        <div class="status-row">
+          <span class="sub-text">Operator Authorization</span>
+          <span style="color:var(--green)">Online / Interactive</span>
+        </div>
+        <div class="status-row">
+          <span class="sub-text">Safety Boundary</span>
+          <strong style="color:var(--green)">&gt; 5.0 km Clearance</strong>
+        </div>
+      </section>
+    </div>
+
+    <!-- Footer -->
+    <footer class="footer">
+      <span>Satellite Sārathiḥ · 3D Space Situational Awareness &amp; Orbital Collision Defense Console</span>
+      <span>Engineered for Space Debris Mitigation &amp; High-Precision Conjunction Monitoring · Inspired by Orbital Radar</span>
+    </footer>
+  </div>
+
+  <!-- Toast Notification HUD -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <!-- JavaScript Libraries (Local with CDN fallback) -->
+  <script src="js/lib/three.min.js"></script>
+  <script>
+    if (typeof THREE === "undefined") {
+      document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"><\/script>');
+    }
+  </script>
+  <script src="js/lib/OrbitControls.js"></script>
+  <script>
+    if (typeof THREE !== "undefined" && typeof THREE.OrbitControls === "undefined") {
+      document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"><\/script>');
+    }
+  </script>
+
+  <!-- Application Logic Modules -->
+  <script src="js/data.js"></script>
+  <script src="js/orbit-math.js"></script>
+  <script src="js/earth-texture-data.js"></script>
+  <script src="js/globe.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
